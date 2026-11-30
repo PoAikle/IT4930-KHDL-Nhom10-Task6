@@ -1,0 +1,80 @@
+# =============================================================================
+# Quy ước loại trừ tệp Git — Dự án IT4930 (Nhóm 10)
+# Mục tiêu: Không đưa dữ liệu thô, thông tin cá nhân (PII), khóa bí mật hoặc
+#           tệp dung lượng lớn lên repo công khai; giúp thành viên clone nhẹ.
+# =============================================================================
+
+# 1. Thư mục dữ liệu thô, tài liệu môn học nội bộ (tuyệt đối không commit)
+data/
+slide/
+project/
+đề cương/
+đề cương/
+
+# 2. Chặn mặc định tệp dữ liệu, mô hình và tệp nén dung lượng lớn
+*.csv
+*.xlsx
+*.xls
+*.parquet
+*.pkl
+*.joblib
+*.db
+*.sqlite
+*.sqlite3
+*.zip
+*.rar
+*.7z
+*.tar.gz
+
+# 3. Ngoại lệ: Cho phép đưa lên các bảng tổng hợp phi định danh (non-PII)
+#    và gói mô hình đã đóng gói của Task 5 để chạy trực tiếp web Streamlit
+!outputs/task5/tables/*.csv
+!outputs/task5/metrics/*.csv
+!outputs/task5/bang_task5.xlsx
+!outputs/task5/figures/*.png
+!outputs/task5/summary_task5.json
+!outputs/task5/README_task5.md
+!outputs/task5/models/model_card.json
+!outputs/task5/models/salary_model_bundle.joblib
+
+# 4. Thông tin bí mật & cấu hình nhạy cảm (vẫn giữ lại .streamlit/config.toml)
+.env
+.env.*
+.streamlit/secrets.toml
+*.pem
+*.key
+credentials*.json
+*secret*.json
+
+# 5. Môi trường ảo Python (bao gồm .venv, .venv311, .venv312, venv...)
+.venv/
+.venv*/
+venv/
+env/
+ENV/
+
+# 6. Bộ nhớ đệm Python, kiểm thử, huấn luyện & notebook tạm
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+catboost_info/
+
+# 7. Nhật ký, tệp tạm, hệ điều hành & IDE
+*.log
+logs/
+tmp/
+temp/
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
