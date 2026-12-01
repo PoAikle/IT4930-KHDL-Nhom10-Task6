@@ -66,7 +66,7 @@ def main() -> None:
     from src.task6.ui_estimator_6b import render_estimator_6b
 
     if page == "market_dashboard":
-        render_dashboard_6a(bundle)
+        render_dashboard_6a(bundle, pred_status)
     else:
         render_estimator_6b(bundle, pred_status)
 

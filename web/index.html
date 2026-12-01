@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vietnam IT Labor Market Monitor — Nhóm 10 (IT4930)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+</head>
+<body>
+  <div class="page-shell">
+    <!-- EDITORIAL MASTHEAD -->
+    <header class="masthead">
+      <div class="masthead-top">
+        <div class="masthead-meta">
+          <span class="edition-tag">IT4930 · KHOA HỌC DỮ LIỆU · NHÓM 10</span>
+          <span class="meta-sep">/</span>
+          <span class="meta-note">Dữ liệu 4 nền tảng: ITviec · VietnamWorks · CareerViet · TopDev</span>
+        </div>
+        <div class="masthead-status">
+          <div class="persona-switch" role="group" aria-label="Chuyển đổi góc nhìn kết luận">
+            <span class="persona-label">Góc nhìn:</span>
+            <button type="button" class="persona-btn active" data-persona="hr">HR / Tuyển dụng</button>
+            <button type="button" class="persona-btn" data-persona="candidate">Ứng viên</button>
+          </div>
+          <span id="model-status-pill" class="status-pill">
+            <span class="status-dot"></span>
+            <span class="status-text">Đang nạp mô hình…</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="masthead-main">
+        <div class="masthead-title-block">
+          <h1>Bản đồ Thị trường Tuyển dụng IT Việt Nam</h1>
+          <p class="masthead-subtitle">
+            Phân tích chuỗi thời gian tuyển dụng, mức độ khan hiếm kỹ năng cho HR, mặt bằng lương theo loại hình doanh nghiệp và công cụ định giá JD trực tiếp trên mô hình Task 5.
+          </p>
+        </div>
+        <nav class="primary-nav" role="tablist" aria-label="Phân hệ chính">
+          <button type="button" class="primary-nav-btn active" data-module="market" role="tab" aria-selected="true">
+            <span class="nav-index">01</span>
+            <span>Bản đồ Thị trường</span>
+          </button>
+          <button type="button" class="primary-nav-btn" data-module="estimator" role="tab" aria-selected="false">
+            <span class="nav-index">02</span>
+            <span>Định giá JD &amp; Kỹ năng</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- ================================================================ -->
+    <!-- MODULE 1: MARKET DASHBOARD                                       -->
+    <!-- ================================================================ -->
+    <main id="module-market" class="module-view active">
+      <!-- STICKY GLOBAL FILTER BAR -->
+      <section class="filter-bar" aria-label="Bộ lọc toàn cục">
+        <div class="filter-grid">
+          <div class="ms-wrap" data-filter="roles">
+            <label class="filter-label">Nhóm vị trí</label>
+            <button type="button" class="ms-trigger" aria-expanded="false">
+              <span class="ms-value">Tất cả vị trí</span>
+              <span class="ms-caret">▾</span>
+            </button>
+            <div class="ms-dropdown"></div>
+          </div>
+
+          <div class="ms-wrap" data-filter="levels">
+            <label class="filter-label">Cấp bậc</label>
+            <button type="button" class="ms-trigger" aria-expanded="false">
+              <span class="ms-value">Tất cả cấp bậc</span>
+              <span class="ms-caret">▾</span>
+            </button>
+            <div class="ms-dropdown"></div>
+          </div>
+
+          <div class="ms-wrap" data-filter="cities">
+            <label class="filter-label">Khu vực</label>
+            <button type="button" class="ms-trigger" aria-expanded="false">
+              <span class="ms-value">Tất cả khu vực</span>
+              <span class="ms-caret">▾</span>
+            </button>
+            <div class="ms-dropdown"></div>
+          </div>
+
+          <div class="ms-wrap" data-filter="company_types">
+            <label class="filter-label">Loại công ty</label>
+            <button type="button" class="ms-trigger" aria-expanded="false">
+              <span class="ms-value">Tất cả loại hình</span>
+              <span class="ms-caret">▾</span>
+            </button>
+            <div class="ms-dropdown"></div>
+          </div>
+
+          <div class="ms-wrap" data-filter="sites">
+            <label class="filter-label">Nền tảng</label>
+            <button type="button" class="ms-trigger" aria-expanded="false">
+              <span class="ms-value">4 nền tảng</span>
+              <span class="ms-caret">▾</span>
+            </button>
+            <div class="ms-dropdown"></div>
+          </div>
+
+          <div class="filter-actions">
+            <label class="toggle-control" title="Chỉ lấy 7 tuần cả 4 nền tảng thu thập đồng bộ (07/09 – 25/10)">
+              <input type="checkbox" id="toggle-core-7w" checked />
+              <span class="toggle-track"></span>
+              <span class="toggle-text">7 tuần đồng bộ</span>
+            </label>
+            <button type="button" id="btn-reset-filters" class="btn-ghost">Đặt lại</button>
+          </div>
+        </div>
+
+        <div id="active-filter-strip" class="active-filter-strip">
+          <span class="strip-label">Phạm vi hiện hành:</span>
+          <div id="active-filter-pills" class="pill-list">
+            <span class="filter-pill muted">Toàn thị trường IT (2.686 tin hợp lệ · 4 nền tảng · 7 tuần đồng bộ)</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- PERSONA EXECUTIVE BRIEF -->
+      <section id="persona-brief-banner" class="persona-brief persona-hr" aria-live="polite">
+        <span class="persona-brief-tag" id="persona-brief-tag">GÓC NHÌN HR / TUYỂN DỤNG</span>
+        <span class="persona-brief-text" id="persona-brief-text">Đang tải tóm tắt hành động theo bộ lọc hiện tại…</span>
+      </section>
+
+      <!-- KPI LEDGER STRIP -->
+      <section class="kpi-ledger" aria-label="Chỉ số tổng quan">
+        <div class="kpi-cell">
+          <div class="kpi-label">Tổng tin IT hợp lệ</div>
+          <div class="kpi-value" id="kpi-total-valid">—</div>
+          <div class="kpi-sub">Wave 1 · 4 nền tảng tuyển dụng</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">Tin khớp bộ lọc (ô ≥5)</div>
+          <div class="kpi-value" id="kpi-visible-jobs">—</div>
+          <div class="kpi-sub" id="kpi-suppressed-sub">Tự động ẩn ô &lt;5 tin</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">Tin công khai lương</div>
+          <div class="kpi-value" id="kpi-salary-count">—</div>
+          <div class="kpi-sub">Tập kiểm định OOF công khai</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">Lương trung vị phân khúc</div>
+          <div class="kpi-value accent-navy" id="kpi-median-salary">—</div>
+          <div class="kpi-sub" id="kpi-market-ref">Toàn thị trường: 35.0 tr/tháng</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label" id="kpi-persona-label">Kỹ năng điểm nghẽn (HR)</div>
+          <div class="kpi-value accent-terracotta" id="kpi-bottleneck-count">—</div>
+          <div class="kpi-sub" id="kpi-persona-sub">Nhu cầu cao × Khan hiếm cao</div>
+        </div>
+      </section>
+
+      <!-- DOMAIN SECTION TABS -->
+      <nav class="section-tabs" role="tablist" aria-label="Chuyên đề phân tích">
+        <button type="button" class="section-tab active" data-tab="trends">Xu hướng &amp; Dự báo</button>
+        <button type="button" class="section-tab" data-tab="geography">Khu vực &amp; Nhu cầu</button>
+        <button type="button" class="section-tab" data-tab="skills" id="tab-btn-skills">Kỹ năng &amp; Khan hiếm (HR)</button>
+        <button type="button" class="section-tab" data-tab="salary">Mặt bằng lương</button>
+        <button type="button" class="section-tab" data-tab="company">Loại công ty (Drill-down)</button>
+      </nav>
+
+      <!-- TAB 1: TRENDS & FORECAST -->
+      <section class="tab-panel active" id="tab-trends">
+        <article class="chart-card">
+          <div class="card-head">
+            <div>
+              <div class="card-kicker">CHUỖI THỜI GIAN TUYỂN DỤNG</div>
+              <h2 class="card-title">Lượng tin tuyển dụng theo thời gian &amp; nền tảng</h2>
+            </div>
+            <div class="card-controls">
+              <div class="segmented" data-control="granularity">
+                <button type="button" class="seg-btn active" data-val="weekly">Theo tuần</button>
+                <button type="button" class="seg-btn" data-val="daily">Theo ngày</button>
+              </div>
+            </div>
+          </div>
+          <div id="chart-weekly-source" class="echart-box h-380"></div>
+          <div class="takeaway-bar" id="takeaway-weekly-source"></div>
+        </article>
+
+        <div class="grid-2 asym-12">
+          <article class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-kicker">TỐC ĐỘ TĂNG TRƯỞNG VỊ TRÍ (IRR / TUẦN)</div>
+                <h2 class="card-title">Nhóm vị trí tăng / giảm nhu cầu</h2>
+              </div>
+              <div class="card-controls">
+                <div class="segmented" data-control="panel_mode">
+                  <button type="button" class="seg-btn active" data-val="7w">7 tuần (4 sàn)</button>
+                  <button type="button" class="seg-btn" data-val="10w">10 tuần (2 sàn)</button>
+                </div>
+                <label class="inline-check" title="Thu gọn chỉ hiển thị các vị trí đã chọn trên bộ lọc">
+                  <input type="checkbox" id="chk-only-selected-trend" />
+                  <span>Chỉ nhóm đã chọn</span>
+                </label>
+              </div>
+            </div>
+            <div id="chart-hot-cold" class="echart-box h-440"></div>
+            <div class="takeaway-bar" id="takeaway-hot-cold"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-kicker">DỰ BÁO NGẮN HẠN (KTC 80%)</div>
+                <h2 class="card-title">Dự báo nhu cầu tuần tiếp theo</h2>
+              </div>
+              <div class="card-controls">
+                <select id="select-forecast-scope" class="compact-select" aria-label="Phạm vi dự báo">
+                  <option value="Post_Wave1_4Portals">Toàn thị trường (4 nền tảng)</option>
+                  <option value="Post_Wave12_ITviec_VNW">Chuỗi mở rộng (ITviec &amp; VNW)</option>
+                </select>
+              </div>
+            </div>
+            <div id="chart-forecast" class="echart-box h-310"></div>
+            <div class="table-wrap compact-table-wrap">
+              <table class="editorial-table" id="table-forecast">
+                <thead>
+                  <tr>
+                    <th>Nhóm</th>
+                    <th class="num">Tuần gần nhất</th>
+                    <th class="num">Dự báo</th>
+                    <th class="num">Khoảng 80%</th>
+                    <th class="num">Biến động</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="takeaway-bar" id="takeaway-forecast"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 2: GEOGRAPHY & DEMAND -->
+      <section class="tab-panel" id="tab-geography">
+        <div class="grid-2 asym-10">
+          <article class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-kicker">PHÂN BỐ ĐỊA LÝ</div>
+                <h2 class="card-title">Nhu cầu tuyển dụng công khai theo Khu vực</h2>
+              </div>
+              <span class="card-note">Quy tắc ẩn ô &lt;5 tin</span>
+            </div>
+            <div id="chart-city-dist" class="echart-box h-380"></div>
+            <div class="takeaway-bar" id="takeaway-city-dist"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-kicker">MA TRẬN NHU CẦU (KHỐI 3 CHIỀU)</div>
+                <h2 class="card-title">Bản đồ nhiệt Vị trí × Khu vực</h2>
+              </div>
+              <span class="card-note">Ô trống = &lt;5 tin</span>
+            </div>
+            <div id="chart-demand-heatmap" class="echart-box h-460"></div>
+            <div class="takeaway-bar" id="takeaway-demand-heatmap"></div>
+          </article>
+        </div>
+
+        <details class="editorial-details">
+          <summary>Xem bảng chi tiết Khối nhu cầu Vị trí × Cấp bậc × Khu vực (kèm chỉ số tập trung LQ)</summary>
+          <div class="table-wrap">
+            <table class="editorial-table" id="table-demand-cube">
+              <thead>
+                <tr>
+                  <th>Nhóm vị trí</th>
+                  <th>Cấp bậc</th>
+                  <th>Khu vực</th>
+                  <th class="num">Số tin</th>
+                  <th class="num">Tỷ trọng</th>
+                  <th class="num">LQ Hà Nội</th>
+                  <th class="num">LQ TP.HCM</th>
+                  <th class="num">LQ Đà Nẵng</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <!-- TAB 3: SKILLS & HR SCARCITY INDEX -->
+      <section class="tab-panel" id="tab-skills">
+        <div class="inline-toolbar">
+          <div class="toolbar-item">
+            <label for="select-skill-sort">Xếp hạng kỹ năng theo</label>
+            <select id="select-skill-sort" class="compact-select">
+              <option value="scarcity_index">Chỉ số Khan hiếm HR (Scarcity Index)</option>
+              <option value="mean_abs_shap_log">Tầm quan trọng tới lương (SHAP)</option>
+              <option value="ridge_pct_effect">Chênh lệch lương tham chiếu (Ridge %)</option>
+            </select>
+          </div>
+          <div class="toolbar-item">
+            <label for="select-skill-cat">Nhóm công nghệ</label>
+            <select id="select-skill-cat" class="compact-select">
+              <option value="">Tất cả nhóm kỹ năng</option>
+            </select>
+          </div>
+          <div class="toolbar-item">
+            <label for="range-skill-top">Hiển thị Top <strong id="val-skill-top">20</strong></label>
+            <input type="range" id="range-skill-top" min="10" max="35" step="5" value="20" />
+          </div>
+        </div>
+
+        <!-- HR / CANDIDATE SCARCITY MATRIX HERO -->
+        <article class="chart-card featured-card" id="scarcity-hero-card">
+          <div class="card-head">
+            <div>
+              <div class="card-kicker accent-terracotta" id="scarcity-card-kicker">GÓC NHÌN HR · CHỈ SỐ KHAN HIẾM KỸ NĂNG (SKILL SCARCITY INDEX)</div>
+              <h2 class="card-title" id="scarcity-card-title">Ma trận Nhu cầu thị trường × Độ khan hiếm kỹ năng</h2>
+              <p class="card-desc" id="scarcity-card-desc">
+                Tổng hợp từ tín hiệu nhu cầu (Demand Cube &amp; IRR), phụ phí ngân sách (Ridge %) và độ khó/tầm quan trọng phân tách lương (SHAP + độ chuyên biệt).
+              </p>
+            </div>
+            <div class="quadrant-summary" id="quadrant-summary"></div>
+          </div>
+          <div id="chart-scarcity-matrix" class="echart-box h-480"></div>
+          <div class="takeaway-bar" id="takeaway-skill-scarcity"></div>
+        </article>
+
+        <div class="grid-2">
+          <article class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-kicker">XẾP HẠNG TÁC ĐỘNG LƯƠNG &amp; KHAN HIẾM</div>
+                <h2 class="card-title" id="hot-skills-title">Top kỹ năng khan hiếm &amp; ảnh hưởng mạnh nhất</h2>
+              </div>
+            </div>
+            <div id="chart-hot-skills" class="echart-box h-480"></div>
+            <div class="takeaway-bar" id="takeaway-hot-skills"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-kicker" id="scarcity-table-kicker">BẢNG ƯU TIÊN NGÂN SÁCH TUYỂN DỤNG CHO HR</div>
+                <h2 class="card-title" id="scarcity-table-title">Top kỹ năng khan hiếm – khó tuyển – tốn ngân sách</h2>
+              </div>
+            </div>
+            <div class="table-wrap scroll-480">
+              <table class="editorial-table" id="table-scarcity-top">
+                <thead>
+                  <tr>
+                    <th>Kỹ năng</th>
+                    <th id="th-scarcity-quad">Góc phần tư</th>
+                    <th class="num" id="th-scarcity-score">Khan hiếm</th>
+                    <th class="num">Nhu cầu</th>
+                    <th class="num">Ridge %</th>
+                    <th id="th-scarcity-pressure">Áp lực ngân sách</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+
+        <article class="chart-card">
+          <div class="card-head">
+            <div>
+              <div class="card-kicker">ĐỒ THỊ ĐỒNG XUẤT HIỆN</div>
+              <h2 class="card-title">Mạng liên kết kỹ năng theo cụm công nghệ</h2>
+            </div>
+            <div class="card-controls">
+              <label class="inline-range">
+                <span>Số kỹ năng: <strong id="val-net-nodes">36</strong></span>
+                <input type="range" id="range-net-nodes" min="20" max="54" step="6" value="36" />
+              </label>
+            </div>
+          </div>
+          <div id="chart-skill-network" class="echart-box h-500"></div>
+          <div class="takeaway-bar" id="takeaway-skill-network"></div>
+        </article>
+      </section>
+
+      <!-- TAB 4: SALARY BENCHMARKS -->
+      <section class="tab-panel" id="tab-salary">
+        <div id="salary-company-ref-banner" class="context-banner hidden"></div>
+
+        <article class="chart-card">
+          <div class="card-head">
+            <div>
+              <div class="card-kicker">MẶT BẰNG LƯƠNG CÔNG KHAI (TRIỆU VND / THÁNG)</div>
+              <h2 class="card-title">Bản đồ nhiệt Lương trung vị theo Vị trí × Cấp bậc</h2>
+            </div>
+            <span class="card-note">Ẩn các ô &lt;5 tin công khai lương</span>
+          </div>
+          <div id="chart-salary-heatmap" class="echart-box h-460"></div>
+          <div class="takeaway-bar" id="takeaway-salary-heatmap"></div>
+        </article>
+
+        <div class="grid-2">
+          <article class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-kicker">PHÂN PHỐI THEO THÂM NIÊN</div>
+                <h2 class="card-title">Phân phối lương thực tế theo Cấp bậc</h2>
+              </div>
+            </div>
+            <div id="chart-salary-box-level" class="echart-box h-400"></div>
+            <div class="takeaway-bar" id="takeaway-salary-box-level"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-kicker">PHÂN PHỐI THEO ĐỊA BÀN</div>
+                <h2 class="card-title">Phân phối lương thực tế theo Khu vực</h2>
+              </div>
+            </div>
+            <div id="chart-salary-box-city" class="echart-box h-400"></div>
+            <div class="takeaway-bar" id="takeaway-salary-box-city"></div>
+          </article>
+        </div>
+
+        <details class="editorial-details">
+          <summary>Xem mẫu dữ liệu đối chiếu Lương thực tế &amp; khoảng dự đoán [P10 – P50 – P90]</summary>
+          <div class="table-wrap">
+            <table class="editorial-table" id="table-salary-samples">
+              <thead>
+                <tr>
+                  <th>Nền tảng</th>
+                  <th>Vị trí</th>
+                  <th>Cấp bậc</th>
+                  <th>Khu vực</th>
+                  <th class="num">Thực tế (tr)</th>
+                  <th class="num">P10 (tr)</th>
+                  <th class="num">P50 (tr)</th>
+                  <th class="num">P90 (tr)</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <!-- TAB 5: COMPANY TYPE DRILL-DOWN -->
+      <section class="tab-panel" id="tab-company">
+        <div class="grid-2 asym-11">
+          <article class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-kicker">SO SÁNH MẶT BẰNG LƯƠNG DOANH NGHIỆP</div>
+                <h2 class="card-title">Thực tế vs Dự đoán P50 theo Loại công ty</h2>
+              </div>
+              <span class="card-note">Đường nét đứt = Trung vị thị trường (35.0 tr)</span>
+            </div>
+            <div id="chart-company-comparison" class="echart-box h-390"></div>
+            <div class="takeaway-bar" id="takeaway-company-comparison"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-kicker">ĐỘ PHÂN TÁN &amp; SAI SỐ MÔ HÌNH</div>
+                <h2 class="card-title">Sai số MAE, độ rộng KTC 80% &amp; độ phủ theo Loại hình</h2>
+              </div>
+            </div>
+            <div id="chart-company-dispersion" class="echart-box h-390"></div>
+            <div class="card-footnote">
+              * Độ rộng KTC 80% lớn (Product, Outsourcing, Headhunt ~45–47 tr) phản ánh phân hóa đãi ngộ mạnh theo kỹ năng &amp; kinh nghiệm bên trong cùng loại hình.
+            </div>
+          </article>
+        </div>
+
+        <div class="grid-2 asym-11">
+          <article class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-kicker">MÔ PHỎNG ĐỐI CHỨNG TRỰC TIẾP TỪ MÔ HÌNH TASK 5</div>
+                <h2 class="card-title">Cùng một hồ sơ nhận bao nhiêu ở từng Loại công ty?</h2>
+                <p class="card-desc" id="counterfactual-profile-desc">
+                  Cố định Vị trí, Cấp bậc, Khu vực theo bộ lọc toàn cục để so sánh khoảng [P10 – P50 – P90] giữa 6 loại hình doanh nghiệp (bao gồm Startup).
+                </p>
+              </div>
+            </div>
+            <div id="chart-company-counterfactual" class="echart-box h-380"></div>
+            <div class="takeaway-bar" id="takeaway-company-drilldown"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-kicker">MA TRẬN VỊ TRÍ × LOẠI DOANH NGHIỆP</div>
+                <h2 class="card-title">Mức lương tham chiếu theo Vị trí × Loại công ty</h2>
+                <p class="card-desc">Trích xuất trực tiếp từ bảng mã hóa mục tiêu (Target Encoding) trong mô hình Task 5 (triệu VND/tháng).</p>
+              </div>
+            </div>
+            <div id="chart-role-company-te" class="echart-box h-420"></div>
+          </article>
+        </div>
+
+        <article class="chart-card">
+          <div class="card-head">
+            <div>
+              <div class="card-kicker">HỒ SƠ CHI TIẾT TỪNG LOẠI HÌNH DOANH NGHIỆP</div>
+              <h2 class="card-title">Bảng chênh lệch lương, sai số &amp; đặc trưng yêu cầu</h2>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="editorial-table" id="table-company-detail">
+              <thead>
+                <tr>
+                  <th>Loại công ty</th>
+                  <th class="num">Mẫu OOF</th>
+                  <th class="num">Thực tế (tr)</th>
+                  <th class="num">P50 (tr)</th>
+                  <th class="num">Chênh TT</th>
+                  <th class="num">MAE (tr)</th>
+                  <th class="num">Độ phủ 80%</th>
+                  <th class="num">Width 80%</th>
+                  <th>Đặc trưng yêu cầu &amp; phân tán</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <!-- ================================================================ -->
+    <!-- MODULE 2: JD & SKILL SALARY ESTIMATOR (TASK 6b)                  -->
+    <!-- ================================================================ -->
+    <main id="module-estimator" class="module-view">
+      <div class="estimator-banner" id="estimator-banner">
+        <div>
+          <div class="card-kicker" id="estimator-kicker">SUY LUẬN TRỰC TIẾP TRÊN MÔ HÌNH TASK 5 (SALARY_MODEL_BUNDLE.JOBLIB)</div>
+          <h2 class="estimator-title" id="estimator-title">Định giá JD, Phân tích Kỹ năng thiếu &amp; Cảnh báo "Đòi hỏi cao"</h2>
+          <p class="card-desc" id="estimator-desc">Góc nhìn HR: kiểm tra khung ngân sách đề xuất có cạnh tranh và rà soát yêu cầu JD có đang quá tải so với cấp bậc không.</p>
+        </div>
+        <div class="stateless-badge">Stateless trên RAM · Không lưu văn bản JD</div>
+      </div>
+
+      <div class="estimator-layout">
+        <!-- LEFT: INPUT PANEL -->
+        <section class="chart-card estimator-input-card">
+          <div class="segmented full-width" id="estimator-mode-switch">
+            <button type="button" class="seg-btn active" data-est-mode="jd">Phân tích từ JD</button>
+            <button type="button" class="seg-btn" data-est-mode="skills">Ước lượng từ danh sách kỹ năng</button>
+          </div>
+
+          <!-- MODE A: RAW JD -->
+          <form id="form-est-jd" class="est-form active">
+            <div class="sample-jd-bar">
+              <span class="sample-label">JD mẫu nhanh:</span>
+              <div id="sample-jd-buttons" class="sample-btn-group"></div>
+            </div>
+
+            <div class="field">
+              <label for="jd-title">Tiêu đề công việc (tùy chọn)</label>
+              <input type="text" id="jd-title" placeholder="VD: Senior Java Backend Engineer (Spring Boot, AWS)" />
+            </div>
+
+            <div class="field">
+              <label for="jd-text">Nội dung mô tả công việc (JD — tiếng Việt hoặc tiếng Anh)</label>
+              <textarea id="jd-text" rows="7" placeholder="Dán yêu cầu kỹ năng, số năm kinh nghiệm, địa điểm làm việc..."></textarea>
+            </div>
+
+            <div class="field-row-2">
+              <div class="field">
+                <label for="jd-city">Khu vực</label>
+                <select id="jd-city"></select>
+              </div>
+              <div class="field">
+                <label for="jd-company">Loại công ty</label>
+                <select id="jd-company"></select>
+              </div>
+            </div>
+
+            <div class="field-row-2">
+              <div class="field">
+                <label for="jd-site">Nền tảng tham chiếu</label>
+                <select id="jd-site"></select>
+              </div>
+              <div class="field">
+                <label for="jd-offered">Lương đề xuất (tr VND, bỏ trống nếu ẩn)</label>
+                <input type="number" id="jd-offered" min="0" max="300" step="1" placeholder="VD: 35" />
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn-primary" id="btn-submit-jd">Dự đoán lương &amp; Phân tích JD</button>
+              <button type="button" class="btn-ghost" id="btn-clear-jd">Xóa nội dung</button>
+            </div>
+          </form>
+
+          <!-- MODE B: STRUCTURED SKILLS -->
+          <form id="form-est-skills" class="est-form">
+            <div class="field-row-2">
+              <div class="field">
+                <label for="sk-role">Nhóm vị trí</label>
+                <select id="sk-role"></select>
+              </div>
+              <div class="field">
+                <label for="sk-level">Cấp bậc</label>
+                <select id="sk-level"></select>
+              </div>
+            </div>
+
+            <div class="field-row-3">
+              <div class="field">
+                <label for="sk-exp">Số năm KN</label>
+                <input type="number" id="sk-exp" min="0" max="25" step="0.5" value="2" />
+              </div>
+              <div class="field">
+                <label for="sk-city">Khu vực</label>
+                <select id="sk-city"></select>
+              </div>
+              <div class="field">
+                <label for="sk-workmode">Hình thức</label>
+                <select id="sk-workmode"></select>
+              </div>
+            </div>
+
+            <div class="field-row-2">
+              <div class="field">
+                <label for="sk-company">Loại công ty</label>
+                <select id="sk-company"></select>
+              </div>
+              <div class="field">
+                <label for="sk-offered">Lương kỳ vọng (tr VND)</label>
+                <input type="number" id="sk-offered" min="0" max="300" step="1" placeholder="0 = bỏ qua" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="sk-search">Chọn kỹ năng từ danh mục 169 kỹ năng chuẩn hóa</label>
+              <input type="text" id="sk-search" placeholder="Gõ để tìm nhanh (VD: python, kubernetes, sql, react…)" autocomplete="off" />
+              <div id="sk-selected-tags" class="tag-cloud"></div>
+              <div id="sk-picker-list" class="skill-picker-list"></div>
+            </div>
+
+            <div class="field">
+              <label for="sk-extra">Kỹ năng bổ sung (cách nhau bởi dấu phẩy)</label>
+              <input type="text" id="sk-extra" placeholder="VD: Spring Boot, Docker, AWS" />
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn-primary" id="btn-submit-skills">Ước lượng lương &amp; Kiểm tra kỹ năng</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- RIGHT: DIAGNOSTICS RESULT PANEL -->
+        <section class="estimator-result-col">
+          <div id="est-empty-state" class="chart-card empty-state-card">
+            <div class="empty-kicker">SẴN SÀNG PHÂN TÍCH</div>
+            <h3>Chọn một JD mẫu hoặc nhập thông tin hồ sơ để bắt đầu</h3>
+            <p>
+              Hệ thống sẽ chạy trực tiếp mô hình Blended Ensemble + OOF-CQR (Task 5) trên RAM để ước lượng khoảng lương <strong>[P10 – P50 – P90]</strong>, phân rã tác nhân SHAP, kiểm tra kỹ năng cốt lõi còn thiếu và đánh giá cờ <strong>"Đòi hỏi cao"</strong>.
+            </p>
+          </div>
+
+          <div id="est-result-panel" class="est-result-stack hidden">
+            <!-- KPIs -->
+            <div class="kpi-ledger compact-ledger">
+              <div class="kpi-cell">
+                <div class="kpi-label">Cận dưới (P10)</div>
+                <div class="kpi-value" id="res-p10">—</div>
+              </div>
+              <div class="kpi-cell">
+                <div class="kpi-label">Trung vị dự kiến (P50)</div>
+                <div class="kpi-value accent-navy" id="res-p50">—</div>
+              </div>
+              <div class="kpi-cell">
+                <div class="kpi-label">Cận trên (P90)</div>
+                <div class="kpi-value" id="res-p90">—</div>
+              </div>
+              <div class="kpi-cell">
+                <div class="kpi-label">Độ tin cậy / Độ trễ</div>
+                <div class="kpi-value small-val" id="res-conf">—</div>
+                <div class="kpi-sub" id="res-latency">—</div>
+              </div>
+            </div>
+
+            <div id="res-profile-strip" class="profile-strip"></div>
+
+            <!-- OVER-DEMANDING FLAG -->
+            <div id="res-flag-card" class="flag-card"></div>
+
+            <!-- INTERVAL + SHAP CHARTS -->
+            <div class="chart-card">
+              <div class="card-head">
+                <div>
+                  <div class="card-kicker">KHOẢNG LƯƠNG THỊ TRƯỜNG 80%</div>
+                  <h3 class="card-title">Phân vị dự kiến [P10 – P50 – P90] &amp; mốc đối chiếu</h3>
+                </div>
+              </div>
+              <div id="chart-est-interval" class="echart-box h-220"></div>
+              <div class="takeaway-bar" id="takeaway-est-interval"></div>
+            </div>
+
+            <div class="chart-card">
+              <div class="card-head">
+                <div>
+                  <div class="card-kicker">GIẢI THÍCH MÔ HÌNH (TREESHAP)</div>
+                  <h3 class="card-title">Các yếu tố kéo tăng / giảm lương mạnh nhất</h3>
+                </div>
+              </div>
+              <div id="chart-est-shap" class="echart-box h-280"></div>
+              <div class="takeaway-bar" id="takeaway-est-shap"></div>
+            </div>
+
+            <!-- SKILL GAP -->
+            <div class="chart-card">
+              <div class="card-head">
+                <div>
+                  <div class="card-kicker">PHÂN TÍCH ĐỘ PHỦ KỸ NĂNG</div>
+                  <h3 class="card-title" id="res-gap-title">So khớp kỹ năng theo vị trí &amp; cấp bậc</h3>
+                </div>
+                <div class="match-score-badge" id="res-gap-score">—</div>
+              </div>
+              <div class="gap-grid">
+                <div class="gap-col">
+                  <h4>Kỹ năng đã khớp</h4>
+                  <div id="res-gap-matched" class="chip-wrap"></div>
+                </div>
+                <div class="gap-col">
+                  <h4>Cốt lõi còn thiếu (ưu tiên)</h4>
+                  <div id="res-gap-missing" class="chip-wrap"></div>
+                </div>
+                <div class="gap-col">
+                  <h4>Kỹ năng nâng cao gợi ý</h4>
+                  <div id="res-gap-bonus" class="chip-wrap"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="editorial-footer">
+      <div>Vietnam IT Labor Market Monitor · IT4930 Khoa học Dữ liệu — Nhóm 10</div>
+      <div>Dữ liệu Task 5 (2.686 tin IT · 1.198 tin công khai lương) · Suy luận stateless trên RAM · Apache ECharts</div>
+    </footer>
+  </div>
+
+  <div id="toast-box" class="toast hidden"></div>
+
+  <script src="/static/charts.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

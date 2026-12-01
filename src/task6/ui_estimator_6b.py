@@ -14,7 +14,8 @@ from src.task6.predictor_wrapper import (
     run_task6b_skills_analysis,
 )
 from src.task6.skill_analytics import build_hot_skills_df, skill_label
-from src.task6.styles import render_page_hero, render_skill_chips
+from src.task6.insights import takeaway_estimator_interval, takeaway_estimator_shap
+from src.task6.styles import render_page_hero, render_skill_chips, render_takeaway
 
 WORK_MODE_VN = {
     "onsite": "Tại văn phòng (Onsite)",
@@ -25,10 +26,10 @@ WORK_MODE_VN = {
 
 SAMPLE_JDS = {
     "Senior Backend Java (TP.HCM)": {
-        "title": "Senior Java Backend Engineer (Spring Boot, AWS)",
+        "title": "Senior Java Backend Engineer (Spring Boot, Microservices)",
         "jd": (
             "We are looking for a Senior Backend Engineer with 4 to 6 years of experience in Java, Spring Boot, "
-            "Microservices, PostgreSQL, Redis, Kafka, Docker, Kubernetes, and AWS in Ho Chi Minh City. "
+            "REST API, SQL, Microservices, PostgreSQL, Redis, Kafka, Docker, Git, and AWS in Ho Chi Minh City. "
             "Net salary negotiable with strong system design skills."
         ),
         "city": "Hồ Chí Minh",
@@ -44,11 +45,11 @@ SAMPLE_JDS = {
         "offered": 12.0,
     },
     "JD 'Đòi hỏi cao' (Junior nhưng yêu cầu dày đặc)": {
-        "title": "Junior Fullstack & DevOps Lead",
+        "title": "Junior Fullstack Developer",
         "jd": (
             "Tuyển Junior Developer tại TP.HCM yêu cầu 4 năm kinh nghiệm. Thành thạo React, Angular, Node.js, "
             "Java, Spring Boot, Python, Docker, Kubernetes, AWS, Terraform, PostgreSQL, MongoDB, Kafka, CI/CD, "
-            "Microservices và chịu trách nhiệm kiến trúc hệ thống end-to-end."
+            "Microservices và chịu trách nhiệm kiến trúc hệ thống end-to-end, lead team kỹ thuật."
         ),
         "city": "Hồ Chí Minh",
         "offered": 14.0,
@@ -99,6 +100,7 @@ def _render_result_panel(result: dict, offered_salary_m: float | None = None, ke
         st.info(f"ℹ️ {w}")
 
     # Plotly interval + SHAP charts
+    persona = st.session_state.get("st_persona_mode", "hr")
     c_chart1, c_chart2 = st.columns([1.05, 1.0], gap="large")
     with c_chart1:
         st.plotly_chart(
@@ -112,12 +114,14 @@ def _render_result_panel(result: dict, offered_salary_m: float | None = None, ke
             use_container_width=True,
             key=f"chart_{key_prefix}_interval",
         )
+        render_takeaway(takeaway_estimator_interval(pred, flag, offered_salary_m, persona), persona)
     with c_chart2:
         st.plotly_chart(
             make_shap_drivers_chart(pred.get("top_positive_drivers", []), pred.get("top_negative_drivers", [])),
             use_container_width=True,
             key=f"chart_{key_prefix}_shap",
         )
+        render_takeaway(takeaway_estimator_shap(pred, gap, persona), persona)
 
     # Skill Gap Analysis
     st.markdown(f"#### Phân tích kỹ năng — {gap['role_vn']} ({LEVEL_VN.get(gap['level_norm'], gap['level_norm'])})")

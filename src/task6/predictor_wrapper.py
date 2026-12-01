@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -64,6 +65,53 @@ def get_selectable_skills(predictor: Any | None = None) -> list[tuple[str, str]]
     return sorted([(sid, f"{skill_label(sid)} ({sid})") for sid in ids], key=lambda x: x[1].lower())
 
 
+def _disambiguate_explicit_title_role(title: str, inferred_role: str) -> str:
+    """Prevent secondary cloud/tool tokens in parentheses (e.g. 'Backend Engineer (AWS)') from overriding primary title role."""
+    low = title.lower()
+    if not low.strip():
+        return inferred_role
+    if inferred_role == "devops_cloud" and not re.search(r"\b(devops|sre|cloud engineer|platform engineer|infra|infrastructure)\b", low):
+        if re.search(r"\b(back[\s-]?end|java developer|spring boot|golang|nodejs|php developer|\.net developer)\b", low):
+            return "backend"
+        if re.search(r"\b(full[\s-]?stack)\b", low):
+            return "fullstack"
+        if re.search(r"\b(front[\s-]?end|react developer|angular developer|vue developer)\b", low):
+            return "frontend"
+        if re.search(r"\b(data engineer)\b", low):
+            return "data_engineer"
+        if re.search(r"\b(data analyst|bi analyst)\b", low):
+            return "data_analyst_bi"
+        if re.search(r"\b(data scientist|ai engineer|ml engineer|machine learning)\b", low):
+            return "data_scientist_ai"
+        if re.search(r"\b(mobile|android|ios|flutter)\b", low):
+            return "mobile"
+    return inferred_role
+
+
+def _disambiguate_explicit_entry_level(title: str, explicit_level: str) -> str:
+    """Respect explicit entry-level prefixes ('Intern'/'Fresher'/'Junior') even if title also stuffs 'Lead/Architect'."""
+    if explicit_level != "unknown" or not title.strip():
+        return explicit_level
+    low = title.strip().lower()
+    if re.match(r"^(intern|thực tập)\b", low):
+        return "intern"
+    if re.match(r"^(fresher)\b", low):
+        return "fresher"
+    if re.match(r"^(junior|jr\.?)\b", low):
+        return "junior"
+    return explicit_level
+
+
+def _polish_shap_drivers(pred_res: dict[str, Any]) -> None:
+    """Replace raw SVD feature labels with human-readable Vietnamese labels in-place."""
+    for key in ("top_positive_drivers", "top_negative_drivers"):
+        for d in pred_res.get(key, []):
+            feat = str(d.get("feature", ""))
+            if feat.startswith("skill_svd_"):
+                idx = feat.replace("skill_svd_", "")
+                d["label"] = f"Tổ hợp kỹ năng tiềm ẩn (SVD #{idx})"
+
+
 def run_task6b_jd_analysis(
     predictor: Any,
     jd_text: str,
@@ -80,12 +128,13 @@ def run_task6b_jd_analysis(
 ) -> dict[str, Any]:
     """Run stateless raw-JD prediction + missing skills + over-demanding flag (no disk writes)."""
     t0 = time.perf_counter()
+    eff_level_hint = _disambiguate_explicit_entry_level(title, level_norm)
     pred_res = predictor.predict_from_raw_jd(
         jd_text=jd_text,
         title=title,
         city=city,
         exp_min_years=exp_min_years,
-        level_norm=level_norm,
+        level_norm=eff_level_hint,
         work_mode=work_mode,
         company_type=company_type,
         site=site,
@@ -93,6 +142,25 @@ def run_task6b_jd_analysis(
     )
     inferred = pred_res["inferred_inputs"]
     extracted = pred_res["extracted_skills"]
+
+    corrected_role = _disambiguate_explicit_title_role(title, str(inferred["role_group"]))
+    if corrected_role != inferred["role_group"]:
+        pred_res = predictor.predict_from_structured(
+            role_group=corrected_role,
+            level_norm=inferred["level_norm"],
+            exp_min_years=inferred["exp_min_years"],
+            city=inferred["city3"],
+            skills=extracted,
+            work_mode=inferred["work_mode_clean"],
+            company_type=inferred["company_type"],
+            title=title,
+            site=inferred["site"],
+            is_net=bool(inferred.get("is_net", is_net)),
+        )
+        inferred = pred_res["inferred_inputs"]
+        extracted = pred_res["extracted_skills"]
+
+    _polish_shap_drivers(pred_res)
 
     skill_gap = analyze_skill_gap(
         role_group=inferred["role_group"],
@@ -152,6 +220,7 @@ def run_task6b_skills_analysis(
     )
     inferred = pred_res["inferred_inputs"]
     extracted = pred_res["extracted_skills"]
+    _polish_shap_drivers(pred_res)
 
     skill_gap = analyze_skill_gap(
         role_group=inferred["role_group"],

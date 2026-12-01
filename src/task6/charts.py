@@ -9,6 +9,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from src.task5.config import PALETTE, SITE_VN
+from src.task6.data_service import filter_time_series
 
 PORTAL_COLORS = {
     "itviec": "#2563EB",
@@ -83,12 +84,13 @@ def make_weekly_source_chart(
     only_core_7w: bool = False,
 ) -> go.Figure:
     """Stacked bar + total trend line of job postings over time by portal."""
-    df = series_df[series_df["granularity"] == granularity].copy()
-    if only_core_7w:
-        df = df[df["regime"] == "core_7w"]
-    df = df.sort_values("period_start_dt")
-
     sites = selected_sites or ["itviec", "vietnamworks", "careerviet", "topdev"]
+    df = filter_time_series(
+        series_df,
+        granularity=granularity,
+        selected_sites=sites,
+        only_core_7w=only_core_7w,
+    )
     fig = go.Figure()
 
     for site in sites:
@@ -105,11 +107,10 @@ def make_weekly_source_chart(
         )
 
     if not df.empty:
-        total_sel = df[[s for s in sites if s in df.columns]].sum(axis=1)
         fig.add_trace(
             go.Scatter(
                 x=df["period_start"],
-                y=total_sel,
+                y=df["total_selected"],
                 name="Tổng cộng",
                 mode="lines+markers",
                 line=dict(color="#0F172A", width=2.3),
@@ -127,23 +128,30 @@ def make_weekly_source_chart(
     return _apply_base_layout(fig, title, height=430)
 
 
-def make_hot_cold_forest_chart(signals_df: pd.DataFrame, is_10w: bool = False) -> go.Figure:
-    """Forest plot of weekly growth IRR and 95% CI (or 10w sensitivity)."""
+def make_hot_cold_forest_chart(
+    signals_df: pd.DataFrame,
+    is_10w: bool = False,
+    selected_roles: list[str] | None = None,
+) -> go.Figure:
+    """Forest plot of weekly growth IRR and 95% CI (or 10w sensitivity) with role focus highlight."""
     df = signals_df[signals_df["in_fdr_family"] == True].copy()  # noqa: E712
+    sel_set = set(selected_roles or [])
+    has_focus = bool(sel_set)
     fig = go.Figure()
 
     if is_10w:
         df = df.sort_values("w12_10w_irr", ascending=True)
-        colors = [
-            "#EA580C"
-            if (q < 0.05 and irr > 1.0)
-            else ("#2563EB" if (q < 0.05 and irr < 1.0) else "#94A3B8")
-            for q, irr in zip(df["w12_10w_q_bh_glm"], df["w12_10w_irr"])
-        ]
+        colors = []
+        for rg, q, irr in zip(df["role_group"], df["w12_10w_q_bh_glm"], df["w12_10w_irr"]):
+            if has_focus:
+                colors.append(("#EA580C" if irr >= 1.0 else "#2563EB") if rg in sel_set else "#CBD5E1")
+            else:
+                colors.append("#EA580C" if (q < 0.05 and irr > 1.0) else ("#2563EB" if (q < 0.05 and irr < 1.0) else "#94A3B8"))
+        labels_y = [f"★ {vn}" if rg in sel_set else vn for rg, vn in zip(df["role_group"], df["role_vn"])]
         fig.add_trace(
             go.Bar(
                 x=(df["w12_10w_irr"] - 1.0) * 100.0,
-                y=df["role_vn"],
+                y=labels_y,
                 orientation="h",
                 marker_color=colors,
                 text=[f"{v:+.1f}%" for v in df["w12_10w_pct_change_wk"]],
@@ -157,17 +165,29 @@ def make_hot_cold_forest_chart(signals_df: pd.DataFrame, is_10w: bool = False) -
         return _apply_base_layout(fig, "Xu hướng vị trí trên chuỗi 10 tuần mở rộng", height=470)
 
     df = df.sort_values("irr_per_week", ascending=True)
-    colors = [
-        "#EA580C" if v == "Tín hiệu thăm dò (yếu)" and irr > 1 else
-        ("#2563EB" if v == "Tín hiệu thăm dò (yếu)" and irr < 1 else "#94A3B8")
-        for v, irr in zip(df["verdict"], df["irr_per_week"])
-    ]
+    colors = []
+    sizes = []
+    for rg, v, irr in zip(df["role_group"], df["verdict"], df["irr_per_week"]):
+        if has_focus:
+            if rg in sel_set:
+                colors.append("#EA580C" if irr >= 1.0 else "#2563EB")
+                sizes.append(13)
+            else:
+                colors.append("#CBD5E1")
+                sizes.append(8)
+        else:
+            colors.append(
+                "#EA580C" if v == "Tín hiệu thăm dò (yếu)" and irr > 1 else
+                ("#2563EB" if v == "Tín hiệu thăm dò (yếu)" and irr < 1 else "#94A3B8")
+            )
+            sizes.append(10)
+    labels_y = [f"★ {vn}" if rg in sel_set else vn for rg, vn in zip(df["role_group"], df["role_vn"])]
     fig.add_trace(
         go.Scatter(
             x=df["irr_per_week"],
-            y=df["role_vn"],
+            y=labels_y,
             mode="markers",
-            marker=dict(size=10, color=colors),
+            marker=dict(size=sizes, color=colors),
             error_x=dict(
                 type="data",
                 symmetric=False,
@@ -505,3 +525,92 @@ def make_shap_drivers_chart(pos_drivers: list[dict[str, Any]], neg_drivers: list
     fig.add_vline(x=0.0, line_color="#475569", line_width=1.2)
     fig.update_xaxes(title_text="Tác động xấp xỉ lên mức lương (%)")
     return _apply_base_layout(fig, "Các yếu tố kéo tăng / giảm lương mạnh nhất", height=300)
+
+
+def make_skill_scarcity_matrix_chart(scarcity_df: pd.DataFrame) -> go.Figure:
+    """4-quadrant HR Skill Scarcity Matrix (Demand Index x Scarcity Index)."""
+    fig = go.Figure()
+    if scarcity_df.empty:
+        return _apply_base_layout(fig, "Ma trận Nhu cầu × Độ khan hiếm (không có dữ liệu)")
+
+    quad_colors = {
+        "bottleneck": "#C84B31",
+        "niche_scarce": "#B87D14",
+        "core_supply": "#1B365D",
+        "auxiliary": "#94A3B8",
+    }
+    quad_labels = {
+        "bottleneck": "Điểm nghẽn tuyển dụng",
+        "niche_scarce": "Chuyên gia ngách",
+        "core_supply": "Kỹ năng nền tảng",
+        "auxiliary": "Kỹ năng bổ trợ",
+    }
+    plot_df = scarcity_df.head(75)
+    for code in ("bottleneck", "niche_scarce", "core_supply", "auxiliary"):
+        sub = plot_df[plot_df["quadrant_code"] == code]
+        if sub.empty:
+            continue
+        show_text = [
+            name if (in_r or sc >= 66) else ""
+            for name, in_r, sc in zip(sub["skill_name"], sub["in_selected_role"], sub["scarcity_index"])
+        ]
+        sizes = [15 if in_r else max(9, min(18, 7 + imp / 12.0)) for in_r, imp in zip(sub["in_selected_role"], sub["importance_score"])]
+        fig.add_trace(
+            go.Scatter(
+                x=sub["demand_index"],
+                y=sub["scarcity_index"],
+                mode="markers+text",
+                name=quad_labels[code],
+                text=show_text,
+                textposition="top center",
+                textfont=dict(size=10, color="#0F172A"),
+                marker=dict(size=sizes, color=quad_colors[code], line=dict(width=1.2, color="#FFFFFF")),
+                customdata=np.stack([sub["skill_name"], sub["category_vn"], sub["ridge_pct_effect"], sub["budget_pressure"]], axis=1),
+                hovertemplate="<b>%{customdata[0]}</b> (%{customdata[1]})<br>Nhu cầu: %{x:.1f} · Khan hiếm: %{y:.1f}<br>Ridge: %{customdata[2]:+.2f}% · Ngân sách: %{customdata[3]}<extra></extra>",
+            )
+        )
+    fig.add_vline(x=50.0, line_dash="dash", line_color="#94A3B8")
+    fig.add_hline(y=55.0, line_dash="dash", line_color="#94A3B8")
+    fig.update_xaxes(range=[0, 103], title_text="Chỉ số Nhu cầu thị trường (Demand Index, 0–100)")
+    fig.update_yaxes(range=[0, 103], title_text="Chỉ số Khan hiếm HR (Scarcity Index, 0–100)")
+    return _apply_base_layout(fig, "Ma trận Nhu cầu × Độ khan hiếm kỹ năng (Góc nhìn HR)", height=490)
+
+
+def make_company_counterfactual_chart(cf_rows: list[dict[str, Any]], context: dict[str, Any]) -> go.Figure:
+    """Horizontal P10-P50-P90 counterfactual salary comparison across 6 company types."""
+    fig = go.Figure()
+    if not cf_rows:
+        return _apply_base_layout(fig, "Mô phỏng đối chứng theo Loại công ty (không khả dụng)")
+
+    ordered = list(reversed(cf_rows))
+    labels = [f"{r['company_type_vn']} *" if r.get("note_small_sample") else r["company_type_vn"] for r in ordered]
+    for r, lbl in zip(ordered, labels):
+        fig.add_trace(
+            go.Scatter(
+                x=[r["p10_m"], r["p90_m"]],
+                y=[lbl, lbl],
+                mode="lines",
+                line=dict(color="rgba(200, 75, 49, 0.35)" if r.get("is_focused") else "rgba(27, 54, 93, 0.25)", width=14),
+                showlegend=False,
+                hoverinfo="skip",
+            )
+        )
+    fig.add_trace(
+        go.Scatter(
+            x=[r["p50_m"] for r in ordered],
+            y=labels,
+            mode="markers+text",
+            marker=dict(
+                size=12,
+                color=["#C84B31" if r.get("is_focused") else "#1B365D" for r in ordered],
+                line=dict(width=1.5, color="#FFFFFF"),
+            ),
+            text=[f"{r['p50_m']:.1f} tr" for r in ordered],
+            textposition="top center",
+            name="P50 dự kiến",
+            hovertemplate="<b>%{y}</b><br>P50 dự kiến: %{x:.1f} tr VND<extra></extra>",
+        )
+    )
+    prof = f"{context.get('level_vn', '')} {context.get('role_vn', '')} · {context.get('city3', '')}"
+    fig.update_xaxes(title_text="Khoảng lương dự kiến [P10 – P50 – P90] (tr VND/tháng)")
+    return _apply_base_layout(fig, f"Đối chứng lương theo Loại công ty ({prof})", height=380)

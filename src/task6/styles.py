@@ -283,3 +283,19 @@ def render_skill_chips(labels: list[str], variant: str = "match") -> None:
     }.get(variant, "skill-chip-match")
     chips = "".join(f'<span class="skill-chip {cls}">{html.escape(lbl)}</span>' for lbl in labels)
     st.markdown(f'<div class="skill-chip-wrap">{chips}</div>', unsafe_allow_html=True)
+
+
+def render_takeaway(text: str, persona: str = "hr") -> None:
+    """Render a 1-line actionable takeaway banner below each chart in Streamlit."""
+    is_hr = str(persona).lower() == "hr"
+    border_col = "#C84B31" if is_hr else "#1E6B52"
+    bg_col = "#FCF9F7" if is_hr else "#F6FAF8"
+    badge = "HR ACTION" if is_hr else "ỨNG VIÊN"
+    st.markdown(
+        f'<div style="border-left:3px solid {border_col};background:{bg_col};border-top:1px solid #E2DDD3;'
+        f'border-right:1px solid #E2DDD3;border-bottom:1px solid #E2DDD3;border-radius:0 6px 6px 0;'
+        f'padding:0.55rem 0.8rem;margin:-0.35rem 0 0.9rem 0;font-size:0.84rem;color:#141413;line-height:1.45;">'
+        f'<span style="font-weight:700;font-size:0.72rem;letter-spacing:0.04em;color:{border_col};margin-right:0.45rem;">'
+        f'[{badge}]</span>{html.escape(text)}</div>',
+        unsafe_allow_html=True,
+    )
